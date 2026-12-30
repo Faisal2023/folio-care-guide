@@ -1,0 +1,238 @@
+{
+  "Northwind.pdf": [
+    {
+      "invoice_number": "INV-4200",
+      "invoice_date": "2026-03-12",
+      "supplier_name": "Northwind Paper",
+      "customer_name": "Harbor Studio",
+      "subtotal": "120.00",
+      "tax": "12.00",
+      "total": "132.00",
+      "currency": "USD",
+      "line_items": [
+        {
+          "description": "Paper",
+          "quantity": "3",
+          "unit_price": "40.00",
+          "amount": "120.00"
+        }
+      ]
+    }
+  ],
+  "Delivery.png": [
+    {
+      "invoice_number": "INV-4201",
+      "invoice_date": "2026-03-12",
+      "supplier_name": "Northwind Paper",
+      "customer_name": "Harbor Studio",
+      "subtotal": "120.00",
+      "tax": "12.00",
+      "total": "132.00",
+      "currency": "USD",
+      "line_items": [
+        {
+          "description": "Paper",
+          "quantity": "3",
+          "unit_price": "40.00",
+          "amount": "120.00"
+        }
+      ]
+    }
+  ],
+  "Receipt.jpg": [
+    {
+      "invoice_number": "INV-4202",
+      "invoice_date": "2026-03-12",
+      "supplier_name": "Northwind Paper",
+      "customer_name": "Harbor Studio",
+      "subtotal": "120.00",
+      "tax": "12.00",
+      "total": "132.00",
+      "currency": "USD",
+      "line_items": [
+        {
+          "description": "Paper",
+          "quantity": "3",
+          "unit_price": "40.00",
+          "amount": "120.00"
+        }
+      ]
+    }
+  ],
+  "Archive.tiff": [
+    {
+      "invoice_number": "INV-4203",
+      "invoice_date": "2026-03-12",
+      "supplier_name": "Northwind Paper",
+      "customer_name": "Harbor Studio",
+      "subtotal": "120.00",
+      "tax": "12.00",
+      "total": "132.00",
+      "currency": "USD",
+      "line_items": [
+        {
+          "description": "Paper",
+          "quantity": "3",
+          "unit_price": "40.00",
+          "amount": "120.00"
+        }
+      ]
+    },
+    {
+      "invoice_number": "INV-4212",
+      "invoice_date": "2026-03-12",
+      "supplier_name": "Northwind Paper",
+      "customer_name": "Harbor Studio",
+      "subtotal": "120.00",
+      "tax": "12.00",
+      "total": "132.00",
+      "currency": "USD",
+      "line_items": [
+        {
+          "description": "Paper",
+          "quantity": "3",
+          "unit_price": "40.00",
+          "amount": "120.00"
+        }
+      ]
+    }
+  ],
+  "Scan.pdf": [
+    {
+      "invoice_number": "INV-4204",
+      "invoice_date": "2026-03-12",
+      "supplier_name": "Northwind Paper",
+      "customer_name": "Harbor Studio",
+      "subtotal": "120.00",
+      "tax": "12.00",
+      "total": "132.00",
+      "currency": "USD",
+      "line_items": [
+        {
+          "description": "Paper",
+          "quantity": "3",
+          "unit_price": "40.00",
+          "amount": "120.00"
+        }
+      ]
+    }
+  ],
+  "Orders.csv": [
+    {
+      "invoice_number": "INV-4205",
+      "invoice_date": "2026-03-12",
+      "supplier_name": "Northwind Paper",
+      "customer_name": "Harbor Studio",
+      "subtotal": "120.00",
+      "tax": "12.00",
+      "total": "132.00",
+      "currency": "USD",
+      "line_items": [
+        {
+          "description": "Paper",
+          "quantity": "3",
+          "unit_price": "40.00",
+          "amount": "120.00"
+        }
+      ]
+    }
+  ],
+  "Ledger.xlsx": [
+    {
+      "invoice_number": "INV-4206",
+      "invoice_date": "2026-03-12",
+      "supplier_name": "Northwind Paper",
+      "customer_name": "Harbor Studio",
+      "subtotal": "120.00",
+      "tax": "12.00",
+      "total": "132.00",
+      "currency": "USD",
+      "line_items": [
+        {
+          "description": "Paper",
+          "quantity": "3",
+          "unit_price": "40.00",
+          "amount": "120.00"
+        }
+      ]
+    },
+    {
+      "invoice_number": "INV-4200",
+      "invoice_date": "2026-03-12",
+      "supplier_name": "Northwind Paper",
+      "customer_name": "Harbor Studio",
+      "subtotal": "120.00",
+      "tax": "12.00",
+      "total": "135.00",
+      "currency": "USD",
+      "line_items": [
+        {
+          "description": "Paper",
+          "quantity": "3",
+          "unit_price": "40.00",
+          "amount": "120.00"
+        }
+      ]
+    }
+  ],
+  "Legacy.xls": [
+    {
+      "invoice_number": "INV-4207",
+      "invoice_date": "2026-03-12",
+      "supplier_name": "Northwind Paper",
+      "customer_name": "Harbor Studio",
+      "subtotal": "120.00",
+      "tax": "12.00",
+      "total": "132.00",
+      "currency": "USD",
+      "line_items": [
+        {
+          "description": "Paper",
+          "quantity": "3",
+          "unit_price": "40.00",
+          "amount": "120.00"
+        }
+      ]
+    }
+  ],
+  "Cafe.pdf": [
+    {
+      "invoice_number": "TX-87",
+      "invoice_date": "2026-01-02",
+      "supplier_name": "Glen Coffee",
+      "customer_name": "Bright Co",
+      "subtotal": "25.00",
+      "tax": "2.50",
+      "total": "27.50",
+      "currency": "EUR",
+      "line_items": [
+        {
+          "description": "Coffee",
+          "quantity": "2",
+          "unit_price": "10.00",
+          "amount": "20.00"
+        },
+        {
+          "description": "Tea",
+          "quantity": "1",
+          "unit_price": "5.00",
+          "amount": "5.00"
+        }
+      ]
+    }
+  ],
+  "Partial.csv": [
+    {
+      "invoice_number": "PO-203",
+      "invoice_date": null,
+      "supplier_name": "Oak Studio",
+      "customer_name": null,
+      "subtotal": null,
+      "tax": null,
+      "total": "18.00",
+      "currency": null,
+      "line_items": []
+    }
+  ],
+  "Damaged.pdf": []
+}

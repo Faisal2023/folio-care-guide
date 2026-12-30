@@ -1,0 +1,9 @@
+*
+!*.py
+!*.sql
+!package*.json
+!ui.*
+!requirements.txt
+!static/index.html
+!checksums
+!setup-model.sh

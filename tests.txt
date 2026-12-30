@@ -1,0 +1,14 @@
+................                                                         [100%]
+16 passed in 7.80s
+
+Browser integration passed with Docker Compose and Chromium. The script recorded the following workflow.
+01    Upload a batch of invoices, scans and spreadsheet records.
+02    A background worker reads text, runs OCR and checks financial totals.
+03    The supplier and invoice number also appear in the Excel ledger.
+04    The April sheet reports 135.00, but subtotal plus tax gives 132.00.
+05    Cross-verification isolates the conflicting total, field by field.
+File reconciliation checks every supplier and invoice number, including unpaired records.
+06    The extractor left an uncertain customer blank. Check the source before saving.
+07    The correction creates a new revision and validation runs again.
+08    Semantic search ranks receipts by meaning using local embeddings.
+09    A damaged PDF fails independently. Retry transient failures or upload a repaired file.

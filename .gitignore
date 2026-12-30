@@ -1,0 +1,11 @@
+.venv/
+data/
+model/
+node_modules/
+static/app.*
+__pycache__/
+.pytest_cache/
+.env
+*.webm
+*.mp4
+!walkthrough.mp4

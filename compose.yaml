@@ -1,0 +1,30 @@
+x-base: &base
+  build: .
+  image: folio:local
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=512m,mode=1777
+  volumes:
+    - storage:/data
+  mem_limit: 2g
+  pids_limit: 128
+services:
+  api:
+    <<: *base
+    environment:
+      FOLIO_KEY: ${FOLIO_KEY:?Generate a key first}
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health", "http://localhost:8000/app.js", "-o", "/dev/null", "-o", "/dev/null"]
+      interval: 15s
+      timeout: 4s
+      retries: 4
+  worker:
+    <<: *base
+    command: ["python", "worker.py"]
+    network_mode: none
+volumes:
+  storage:

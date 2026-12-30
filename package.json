@@ -1,0 +1,21 @@
+{
+  "name": "folio",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node walkthrough.cjs",
+    "build": "esbuild ui.jsx --bundle --minify --outfile=static/app.js"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.97.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "private": true
+}
