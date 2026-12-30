@@ -1,6 +1,5 @@
 const { chromium } = require("playwright");
-const fs = require("fs"),
-  assert = require("assert"),
+const assert = require("assert"),
   { execFileSync } = require("child_process");
 async function main() {
   const browser = await chromium.launch({
@@ -50,12 +49,8 @@ async function main() {
   page.on("pageerror", (e) => console.error(e));
   try {
     await page.goto(process.env.BASE_URL || "http://127.0.0.1:8091");
-    await page
-      .getByLabel("Access key")
-      .fill(
-        process.env.FOLIO_KEY ||
-          fs.readFileSync(".env", "utf8").trim().split("=")[1],
-      );
+    await page.getByLabel("Username").fill(process.env.DEMO_USER || "demo");
+    await page.getByLabel("Password").fill(process.env.DEMO_PASSWORD);
     await click("Continue");
     await page.getByText("Your workspace is empty").waitFor();
     await caption(

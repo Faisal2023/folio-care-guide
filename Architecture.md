@@ -2,8 +2,12 @@
 
 ```mermaid
 flowchart LR
-    UI["React review workspace"] -->|Same origin, Bearer token| API["FastAPI"]
-    Client["Internal REST clients"] --> API
+    UI["React review workspace"] -->|HTTPS and session cookie| GW["NGINX"]
+    GW -->|Private network| API["FastAPI"]
+    API <-->|Users, sessions, throttles, audit| AUTH[("Accounts SQLite volume")]
+    API <-->|Stream scan before acceptance| AV["ClamAV"]
+    AV -->|Signature updates only| Updates["FreshClam"]
+    Client["Internal REST clients"] --> GW
     API -->|Upload bytes under random ID| Disk[("Private files")]
     API -->|Queue, search, revisions| DB[("SQLite WAL")]
     DB -->|Atomic lease| W["Worker process"]
@@ -67,6 +71,7 @@ erDiagram
     text created
     text action
     text details
+    text actor
   }
   COMBINED {
     text doc PK,FK
@@ -74,10 +79,25 @@ erDiagram
 ```
 
 - A document moves through queued, processing and complete or failed. Review is calculated on read. Each record has raw text or normalized spreadsheet text, JSON fields, JSON errors and a 384-dimensional float32 embedding. The reviewed view checks other completed records for a normalized supplier and invoice number. Correcting either side updates duplicate status on the next read.
-- Record IDs stay stable through corrections. Conditional updates on revision prevent overwriting concurrent edits. An event stores before and after JSON. The shared key cannot identify individual reviewers.
+- Record IDs stay stable through corrections. Conditional updates on revision prevent overwriting concurrent edits. An event stores before and after JSON. The event includes an authenticated username or a worker marker. An additive migration in store.py marks pre-upgrade events as legacy.
 - Each page or TIFF frame normally yields one record. Combined PDF mode joins all pages before extraction. A spreadsheet with an invoice number header and other known columns groups rows by invoice number within each sheet. Other nonempty sheets become one record each. Source spreadsheets are preserved unchanged.
 - Single-record verification compares each field, including ordered line items, with decimal and whitespace normalization. File reconciliation joins by supplier and invoice number, reports unmatched and repeated keys and avoids many-to-many guesses. Different supplier spellings require a manual pairing.
 - Keyword queries scan filenames, extracted text and corrected JSON. Semantic search computes cosine similarity over stored vectors, returns the best record per file, then the best 100 files scoring at least 0.20. Only the leading 256 tokens of field values plus source context feed each embedding. Use keyword search for exact IDs and text late in a long record.
+
+## Authentication and trust boundaries
+
+The gateway terminates TLS and overwrites the client IP header. The API is reachable through the gateway only in the production overlay. It checks request size, host, origin, session expiry and permissions before application handlers run. Password verifiers and sessions are kept separately from business data. The worker has no network and cannot mount the account volume. Temporary upload buffering is private. Valid files pass through ClamAV before committing a document batch. A failed scan blocks the whole batch. The networkless worker verifies each original digest and processes up to three image-only pages concurrently. MuPDF rendering remains serialized and records are committed in source order.
+
+[Account schema and CLI](accounts.py) · [Session and scanner controls](security.py) · [Deployment and migration](Deployment.md)
+
+| Account table | Stored data |
+|---|---|
+| users | Username primary key, role, random salt, scrypt verifier and enabled flag |
+| sessions | Token digest primary key, username, creation and last activity timestamps |
+| counters | Bucket primary key, expiry and usage for quotas and throttling |
+| audit | Event ID, timestamp, actor, security action and reference |
+
+Document activity records and account audit events are local database entries. Externalize those logs for tamper-resistant retention. Host-only maintenance creates a removals table on first applied retention run so interrupted original-file deletions can be retried safely.
 
 ## Deployment boundary
 

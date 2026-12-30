@@ -1,14 +1,31 @@
+import json
 import os, tempfile, time, platform, statistics
 from pathlib import Path
 
 tmp = tempfile.TemporaryDirectory()
-os.environ.update(DATA=tmp.name, FOLIO_KEY=os.urandom(24).hex())
+os.environ.update(
+    DATA=tmp.name,
+    AUTH_DATA=tmp.name + "/auth",
+    FOLIO_MODE="local",
+    FOLIO_ORIGIN="",
+    CLAMD_HOST="",
+)
 from fastapi.testclient import TestClient
 from app import app
 from worker import process
-from fixtures import make, digital, label, folder
+from fixtures import digital, label, folder
 
-client = TestClient(app, headers={"Authorization": "Bearer " + os.environ["FOLIO_KEY"]})
+from accounts import put
+
+password = os.urandom(24).hex()
+put("evaluator", password, "reviewer")
+client = TestClient(app, headers={"X-Folio-Request": "1"})
+assert (
+    client.post(
+        "/api/login", json=dict(username="evaluator", password=password)
+    ).status_code
+    == 200
+)
 
 
 def run(path):
@@ -24,7 +41,7 @@ def run(path):
 
 
 if __name__ == "__main__":
-    truth = make()
+    truth = json.loads((folder / "labels.json").read_text())
     lines = [
         "# Local evaluation",
         "",
@@ -79,7 +96,7 @@ if __name__ == "__main__":
     result, get, t = run(path)
     assert result["count"] == 1000 and get(999)["record"]["data"] == label(999)
     lines.append(
-        f"Separate volume check, 1,000 digital single-invoice pages in one PDF, {path.stat().st_size:,} bytes. Completed in **{t:.2f} s** ({1000/t:.1f} pages/s). Verified count and final record. No scanned volume or concurrent load tested."
+        f"Separate volume check, 1,000 digital single-invoice pages in one PDF, {path.stat().st_size:,} bytes. Completed in **{t:.2f} s** ({1000/t:.1f} pages/s). Verified count and final record. See Evaluation.md for the separate scan and concurrency runs."
     )
-    Path("Evaluation.md").write_text("\n".join(lines) + "\n")
+    Path("baseline.md").write_text("\n".join(lines) + "\n")
     print(*lines, sep="\n")

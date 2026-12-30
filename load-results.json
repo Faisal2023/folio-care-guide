@@ -1,0 +1,295 @@
+{
+  "clients": 8,
+  "elapsed_s": 12.398006856999928,
+  "files": 48,
+  "complete": 48,
+  "files_per_second": 3.8715900510168817,
+  "requests": 248,
+  "http_errors": 0,
+  "end_to_end": {
+    "n": 48,
+    "median_s": 1.9338379059990984,
+    "p95_s": 3.234113491000244,
+    "max_s": 3.9019411459994444
+  },
+  "latency": {
+    "keyword": {
+      "n": 24,
+      "median_s": 0.03141949900054897,
+      "p95_s": 0.060421997999583255,
+      "max_s": 0.06593854700076918
+    },
+    "login": {
+      "n": 8,
+      "median_s": 0.40921106899986626,
+      "p95_s": 0.699882061999233,
+      "max_s": 0.699882061999233
+    },
+    "logout": {
+      "n": 8,
+      "median_s": 0.019803727501312096,
+      "p95_s": 0.03201190999971004,
+      "max_s": 0.03201190999971004
+    },
+    "semantic": {
+      "n": 24,
+      "median_s": 0.0316540134999741,
+      "p95_s": 0.07313784699908865,
+      "max_s": 0.12298677099897759
+    },
+    "status": {
+      "n": 136,
+      "median_s": 0.028292260500165867,
+      "p95_s": 0.08109147799950733,
+      "max_s": 0.22632975399938005
+    },
+    "upload": {
+      "n": 48,
+      "median_s": 0.061577659000249696,
+      "p95_s": 0.28658679599902825,
+      "max_s": 0.3358349570007704
+    }
+  },
+  "jobs": [
+    [
+      "Orders.csv",
+      "complete",
+      1.6694737899997563
+    ],
+    [
+      "Northwind.pdf",
+      "complete",
+      1.9684259189998556
+    ],
+    [
+      "Receipt.jpg",
+      "complete",
+      3.3490676740002527
+    ],
+    [
+      "Scan.pdf",
+      "complete",
+      1.9322397260002617
+    ],
+    [
+      "Ledger.xlsx",
+      "complete",
+      1.9657690849999199
+    ],
+    [
+      "Legacy.xls",
+      "complete",
+      0.6824866520000796
+    ],
+    [
+      "Northwind.pdf",
+      "complete",
+      1.4733055850010714
+    ],
+    [
+      "Receipt.jpg",
+      "complete",
+      1.394852096998875
+    ],
+    [
+      "Scan.pdf",
+      "complete",
+      2.587525002998518
+    ],
+    [
+      "Ledger.xlsx",
+      "complete",
+      2.5861511120001524
+    ],
+    [
+      "Legacy.xls",
+      "complete",
+      1.3167934419998346
+    ],
+    [
+      "Orders.csv",
+      "complete",
+      1.9765937319989462
+    ],
+    [
+      "Receipt.jpg",
+      "complete",
+      2.215133704001346
+    ],
+    [
+      "Scan.pdf",
+      "complete",
+      2.562488121999195
+    ],
+    [
+      "Ledger.xlsx",
+      "complete",
+      3.2139816290000454
+    ],
+    [
+      "Legacy.xls",
+      "complete",
+      0.7568259720010246
+    ],
+    [
+      "Orders.csv",
+      "complete",
+      1.9827679810005066
+    ],
+    [
+      "Northwind.pdf",
+      "complete",
+      0.753807749999396
+    ],
+    [
+      "Scan.pdf",
+      "complete",
+      1.4648366130004433
+    ],
+    [
+      "Ledger.xlsx",
+      "complete",
+      0.7232648539993534
+    ],
+    [
+      "Legacy.xls",
+      "complete",
+      1.9492537189998984
+    ],
+    [
+      "Orders.csv",
+      "complete",
+      3.1729323449999356
+    ],
+    [
+      "Northwind.pdf",
+      "complete",
+      1.934311153998351
+    ],
+    [
+      "Receipt.jpg",
+      "complete",
+      2.1107922320006764
+    ],
+    [
+      "Ledger.xlsx",
+      "complete",
+      1.5486729170006583
+    ],
+    [
+      "Legacy.xls",
+      "complete",
+      1.3186715569991065
+    ],
+    [
+      "Orders.csv",
+      "complete",
+      1.9454024790011317
+    ],
+    [
+      "Northwind.pdf",
+      "complete",
+      3.181797421999363
+    ],
+    [
+      "Receipt.jpg",
+      "complete",
+      2.736619340999823
+    ],
+    [
+      "Scan.pdf",
+      "complete",
+      1.4192107440012478
+    ],
+    [
+      "Legacy.xls",
+      "complete",
+      0.8395870160002232
+    ],
+    [
+      "Orders.csv",
+      "complete",
+      1.3292064750003192
+    ],
+    [
+      "Northwind.pdf",
+      "complete",
+      1.9634409460013558
+    ],
+    [
+      "Receipt.jpg",
+      "complete",
+      3.9019411459994444
+    ],
+    [
+      "Scan.pdf",
+      "complete",
+      2.01436156499949
+    ],
+    [
+      "Ledger.xlsx",
+      "complete",
+      1.3454038760010008
+    ],
+    [
+      "Orders.csv",
+      "complete",
+      0.8175449860009394
+    ],
+    [
+      "Northwind.pdf",
+      "complete",
+      1.2885719250007241
+    ],
+    [
+      "Receipt.jpg",
+      "complete",
+      1.9140783240000019
+    ],
+    [
+      "Scan.pdf",
+      "complete",
+      3.234113491000244
+    ],
+    [
+      "Ledger.xlsx",
+      "complete",
+      1.9333646579998458
+    ],
+    [
+      "Legacy.xls",
+      "complete",
+      1.591382100001283
+    ],
+    [
+      "Northwind.pdf",
+      "complete",
+      1.5473592589987675
+    ],
+    [
+      "Receipt.jpg",
+      "complete",
+      1.9325361270002759
+    ],
+    [
+      "Scan.pdf",
+      "complete",
+      2.51934371400057
+    ],
+    [
+      "Ledger.xlsx",
+      "complete",
+      1.9768711139986408
+    ],
+    [
+      "Legacy.xls",
+      "complete",
+      2.7097194210000453
+    ],
+    [
+      "Orders.csv",
+      "complete",
+      0.7850602620001155
+    ]
+  ]
+}

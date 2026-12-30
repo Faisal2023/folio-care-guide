@@ -1,0 +1,19 @@
+{
+  "bytes": 66233696,
+  "pages": 1000,
+  "worker_seconds": 234.5472461340014,
+  "ocr_threads": 3,
+  "exact_records": 1000,
+  "correct": {
+    "invoice_number": 1000,
+    "invoice_date": 1000,
+    "supplier_name": 1000,
+    "customer_name": 1000,
+    "subtotal": 1000,
+    "tax": 1000,
+    "total": 1000,
+    "currency": 1000,
+    "line_items": 1000
+  },
+  "pages_per_second": 4.263533324235581
+}

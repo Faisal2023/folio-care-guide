@@ -10,4 +10,4 @@ There is no generative prompt, remote LLM request or API key for inference. Tess
 
 ## Development request
 
-The user provided a five-day AI engineer assignment and asked for a fully functional production-ready document intelligence system with step-by-step instructions. The requested scope included PDF/image/spreadsheet ingestion, AI extraction, validation, PDF-to-PDF and PDF-to-Excel verification, REST APIs, search, React, tests, measured evaluation and a recorded walkthrough. No private financial dataset was supplied. All examples are synthetic.
+The user provided a five-day AI engineer assignment and asked for a fully functional production-ready document intelligence system with step-by-step instructions. The requested scope included PDF/image/spreadsheet ingestion, AI extraction, validation, PDF-to-PDF and PDF-to-Excel verification, REST APIs, search, React, tests, measured evaluation and a recorded walkthrough. The follow-up requested per-user security, concurrent load testing, a 1,000-page scan test and updated deployment instructions. Codex implemented and tested those changes. No private financial dataset was supplied. All examples are synthetic.

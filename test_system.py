@@ -1,5 +1,7 @@
+import json
 import pytest
-from evaluate import client, run, folder, process, make
+from fastapi.testclient import TestClient
+from evaluate import client, run, folder, process
 from intelligence import extract, validate, compare, number
 from fixtures import label, digital
 from store import db
@@ -9,7 +11,7 @@ from pipeline import units
 
 @pytest.fixture(scope="session")
 def truth():
-    return make()
+    return json.loads((folder / "labels.json").read_text())
 
 
 @pytest.mark.parametrize(
@@ -64,7 +66,10 @@ def test_money():
 
 def test_upload_retry(truth):
     assert (
-        client.get("/api/documents", headers={"authorization": "no"}).status_code == 401
+        TestClient(client.app)
+        .get("/api/documents", headers={"authorization": "Bearer obsolete"})
+        .status_code
+        == 401
     )
     assert (
         client.post("/api/documents", files={"files": ("x.exe", b"xx")}).status_code
@@ -149,3 +154,202 @@ def test_combine(tmp_path):
         result["record"]["data"]["invoice_number"] == "L-100"
         and result["record"]["data"]["total"] == "55"
     )
+
+
+def signed_in(name, role):
+    import secrets
+    from accounts import put
+
+    p = secrets.token_hex(20)
+    put(name, p, role)
+    c = TestClient(client.app, headers={"X-Folio-Request": "1"})
+    response = c.post("/api/login", json={"username": name, "password": p})
+    assert (
+        response.status_code == 200
+        and "HttpOnly" in response.headers["set-cookie"]
+        and "samesite=strict" in response.headers["set-cookie"].lower()
+    )
+    return c, p
+
+
+def test_per_user_session_and_logout():
+    from accounts import authdb
+
+    c, p = signed_in("alice", "reviewer")
+    assert c.get("/api/me").json()["name"] == "alice"
+    token = c.cookies.get("folio_local")
+    with authdb() as conn:
+        row = conn.execute("select verifier from users where name='alice'").fetchone()
+        assert p.encode() not in row[0]
+        assert not conn.execute(
+            "select * from sessions where token=?", (token,)
+        ).fetchone()
+    assert c.post("/api/logout").status_code == 200
+    c.cookies.set("folio_local", token)
+    assert c.get("/api/me").status_code == 401
+
+
+def test_origin_and_privileges():
+    c, _ = signed_in("readonly", "viewer")
+    assert c.get("/api/documents").status_code == 200
+    for path in ("/api/documents", "/api/documents/x/retry"):
+        assert c.post(path).status_code == 403
+    assert c.put("/api/records/1", json={}).status_code == 403
+    assert c.get("/api/documents/abc/original").status_code == 403
+    assert c.get("/api/audit").status_code == 403
+    assert (
+        client.post(
+            "/api/logout", headers={"Origin": "https://unrelated.invalid"}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.get("/api/me", headers={"Host": "unrelated.invalid"}).status_code == 400
+    )
+    assert TestClient(client.app).post("/api/login", json={}).status_code == 403
+
+
+def test_password_rotation_and_disable():
+    from accounts import put, disable, authdb
+
+    c, p = signed_in("rotate", "reviewer")
+    put("rotate", p + "new", "viewer")
+    assert c.get("/api/me").status_code == 401
+    assert (
+        c.post("/api/login", json={"username": "rotate", "password": p}).status_code
+        == 401
+    )
+    assert (
+        c.post(
+            "/api/login", json={"username": "rotate", "password": p + "new"}
+        ).status_code
+        == 200
+    )
+    disable("rotate")
+    assert c.get("/api/me").status_code == 401
+
+
+@pytest.mark.parametrize("column,age", [("created", 28801), ("last_seen", 1801)])
+def test_expiry(column, age):
+    from accounts import authdb
+
+    c, _ = signed_in("expiry", "viewer")
+    with authdb() as conn:
+        conn.execute(
+            f"update sessions set {column}=unixepoch()-? where name='expiry'", (age,)
+        )
+    assert c.get("/api/me").status_code == 401
+
+
+def test_audit_and_quota():
+    from accounts import permit
+
+    c, _ = signed_in("auditor", "admin")
+    doc = c.post(
+        "/api/documents", files={"files": ("sample.csv", b"Name,Value\nItem,2")}
+    ).json()[0]
+    assert process()
+    assert c.get("/api/documents/" + doc + "/original").status_code == 200
+    records = c.get("/api/audit").json()
+    assert any(
+        r["actor"] == "auditor" and r["doc"] == doc for r in records["documents"]
+    )
+    assert any(
+        r["actor"] == "auditor" and r["action"] == "original download"
+        for r in records["security"]
+    )
+    assert permit("sample", 2) and permit("sample", 2) and not permit("sample", 2)
+    assert (
+        c.post(
+            "/api/documents", files={"files": ("wrong.pdf", b"not a pdf")}
+        ).status_code
+        == 400
+    )
+
+
+def test_scan_outage_rejects_batch(monkeypatch):
+    import security
+
+    def offline():
+        raise OSError()
+
+    monkeypatch.setattr(security, "scanner", "offline")
+    monkeypatch.setattr(security, "scanner_version", offline)
+    before = client.get("/api/documents").json()["total"]
+    assert (
+        client.post("/api/documents", files={"files": ("test.csv", b"A,B")}).status_code
+        == 503
+    )
+    assert client.get("/api/documents").json()["total"] == before
+
+
+def test_login_throttling():
+    c = TestClient(client.app, headers={"X-Folio-Request": "1"})
+    for i in range(9):
+        r = c.post("/api/login", json={"username": "noaccount", "password": "bad"})
+        assert r.status_code == (401 if i < 8 else 429)
+
+
+def test_admin_operations():
+    c, _ = signed_in("operator", "admin")
+    assert client.get("/api/operations").status_code == 403
+    assert c.get("/api/operations").json()["free_bytes"] > 0
+
+
+def test_stale_signature_block(monkeypatch):
+    import security
+
+    class Stub:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def sendall(self, arg):
+            pass
+
+        def recv(self, n):
+            return b"ClamAV 1.5/1234/Tue Jan  1 00:00:00 2019\0"
+
+    monkeypatch.setattr(security, "scanner", "stub")
+    monkeypatch.setattr(security.socket, "create_connection", lambda *a, **k: Stub())
+    with pytest.raises(ValueError):
+        security.scanner_version()
+
+
+def test_file_integrity():
+    from store import root
+
+    doc = client.post(
+        "/api/documents", files={"files": ("invoice.csv", b"Total,500")}
+    ).json()[0]
+    try:
+        (root / (doc + ".csv")).write_bytes(b"Total,15")
+        assert process()
+        assert client.get("/api/documents/" + doc).json()["state"] == "failed"
+        assert client.get("/api/documents/" + doc + "/original").status_code == 409
+        assert client.post("/api/documents/" + doc + "/retry").status_code == 409
+    finally:
+        (root / (doc + ".csv")).write_bytes(b"Total,500")
+
+
+def test_offline_restore_and_retention():
+    from maintenance import check, expire
+    from accounts import directory
+    from store import root
+
+    check(root, directory)
+    doc = client.post(
+        "/api/documents", files={"files": ("sample.csv", b"Invoice,Amount\nX,9")}
+    ).json()[0]
+    assert process()
+    with db(True) as c:
+        c.execute(
+            "update documents set created=datetime('now','-2 days') where id=?", (doc,)
+        )
+    expire(1, False)
+    assert (root / (doc + ".csv")).exists()
+    expire(1, True)
+    assert not (root / (doc + ".csv")).exists()
+    assert client.get("/api/documents/" + doc).status_code == 404
