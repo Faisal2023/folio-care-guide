@@ -1,45 +1,23 @@
-import os, json, secrets, hashlib, uuid
+import os, json, shutil, hashlib, uuid
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, UploadFile, Query, Request
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from intelligence import Invoice, validate, embed, compare, np
 from pipeline import extensions
 from store import root, db, event, identity, content
 
-key = os.environ["FOLIO_KEY"]
-if len(key) < 24:
-    raise RuntimeError("Set a long FOLIO_KEY")
+from security import install, scan, scanner, scanner_version
+from accounts import permit, authdb, audit
+from store import actor
+
 app = FastAPI(
     title="Folio", docs_url=None, redoc_url=None, openapi_url="/api/openapi.json"
 )
 
 
-@app.middleware("http")
-async def protect(request: Request, call_next):
-    if request.url.path.startswith("/api"):
-        if not secrets.compare_digest(
-            request.headers.get("authorization", "").encode(),
-            ("Bearer " + key).encode(),
-        ):
-            return JSONResponse({"detail": "Invalid access key"}, 401)
-        if (
-            request.method in ("POST", "PUT")
-            and "content-length" not in request.headers
-        ):
-            return JSONResponse({"detail": "Content-Length required"}, 411)
-        if int(request.headers.get("content-length") or 0) > 201 * 1024**2:
-            return JSONResponse({"detail": "Batch too large"}, 413)
-    response = await call_next(request)
-    response.headers.update(
-        {
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
-        }
-    )
-    return response
+install(app)
 
 
 @app.get("/health")
@@ -49,10 +27,43 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/api/operations")
+def operations(request: Request):
+    if request.state.user["role"] != "admin":
+        raise HTTPException(403, "Administrator only")
+    with db() as c:
+        states = dict(c.execute("select state,count(*) from documents group by state"))
+        lag = c.execute(
+            "select coalesce(max(unixepoch()-unixepoch(created)),0) from documents where state='queued'"
+        ).fetchone()[0]
+        stale = c.execute(
+            "select count(*) from documents where state='processing' and heartbeat < unixepoch()-300"
+        ).fetchone()[0]
+    try:
+        version = scanner_version() if scanner else None
+    except (OSError, ValueError):
+        raise HTTPException(503, "Scanner unavailable or signatures stale")
+    return dict(
+        states=states,
+        oldest_queued_seconds=lag,
+        expired_leases=stale,
+        free_bytes=shutil.disk_usage(root).free,
+        scanner=version,
+    )
+
+
 @app.post("/api/documents", status_code=202)
 def upload(files: list[UploadFile], combine: bool = False):
     if not 1 <= len(files) <= 20:
         raise HTTPException(400, "Select 1–20 files")
+    user = actor.get()
+    if not permit("uploads:" + user, 120, 60, len(files)):
+        raise HTTPException(429, "Too many files")
+    incoming = sum(f.size or 0 for f in files)
+    if not permit("bytes:" + user, 2 * 1024**3, 3600, incoming):
+        raise HTTPException(429, "Hourly upload quota exceeded")
+    if shutil.disk_usage(root).free < incoming + 512 * 1024**2:
+        raise HTTPException(507, "Insufficient space")
     paths = []
     jobs = []
     try:
@@ -66,6 +77,30 @@ def upload(files: list[UploadFile], combine: bool = False):
                 or f.size > 100 * 1024**2
             ):
                 raise HTTPException(400, "Unsupported, empty or oversized file")
+            if any(ord(x) < 32 or ord(x) == 127 for x in name):
+                raise HTTPException(400, "Invalid name")
+            head = f.file.read(8192)
+            f.file.seek(0)
+            signatures = {
+                "pdf": b"%PDF-",
+                "jpg": b"\xff\xd8",
+                "jpeg": b"\xff\xd8",
+                "png": b"\x89PNG\r\n\x1a\n",
+                "xlsx": b"PK\x03\x04",
+                "xls": b"\xd0\xcf\x11\xe0",
+                "tif": (b"II*\x00", b"MM\x00*"),
+                "tiff": (b"II*\x00", b"MM\x00*"),
+            }
+            if (ext == "csv" and b"\x00" in head) or (
+                ext != "csv" and not head.startswith(signatures[ext])
+            ):
+                raise HTTPException(400, "Invalid file signature")
+            try:
+                scan(f.file)
+            except HTTPException as exc:
+                with authdb() as audit_db:
+                    audit(audit_db, user, "scan rejected", str(exc.status_code))
+                raise
             doc = uuid.uuid4().hex
             path = root / (doc + "." + ext)
             h = hashlib.sha256()
@@ -76,6 +111,11 @@ def upload(files: list[UploadFile], combine: bool = False):
                     h.update(chunk)
             jobs.append((doc, name, f.size, h.hexdigest()))
         with db(True) as c:
+            stored = c.execute(
+                "select coalesce(sum(size),0) from documents"
+            ).fetchone()[0]
+            if stored + incoming > int(os.getenv("STORAGE_LIMIT_GIB", "50")) * 1024**3:
+                raise HTTPException(507, "Storage quota exceeded")
             c.executemany(
                 "insert into documents(id,name,size,digest) values(?,?,?,?)", jobs
             )
@@ -194,7 +234,7 @@ def result(doc: str, index: int = Query(0, ge=0)):
         d["history"] = [
             dict(r)
             for r in c.execute(
-                "select created,action,details from events where doc=? order by id desc limit 50",
+                "select created,action,actor,details from events where doc=? order by id desc limit 50",
                 (doc,),
             )
         ]
@@ -208,8 +248,30 @@ def result(doc: str, index: int = Query(0, ge=0)):
         return d
 
 
+def checked_file(doc, failed=False):
+    with db() as c:
+        row = c.execute(
+            "select name,digest,state from documents where id=?", (doc,)
+        ).fetchone()
+    if not row:
+        raise HTTPException(404, "Unknown document")
+    if failed and row["state"] != "failed":
+        raise HTTPException(409, "Only failed jobs can retry")
+    path = root / (doc + Path(row["name"]).suffix.lower())
+    try:
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != row["digest"]:
+                raise HTTPException(409, "File integrity check failed")
+            stream.seek(0)
+            scan(stream)
+    except OSError:
+        raise HTTPException(503, "Original unavailable")
+    return path, row["name"]
+
+
 @app.post("/api/documents/{doc}/retry", status_code=202)
 def retry(doc: str):
+    checked_file(doc, True)
     with db(True) as c:
         if not c.execute(
             "update documents set state='queued',error=null,attempt=0,lease=null,done=0,units=0 where id=? and state='failed'",
@@ -338,14 +400,13 @@ def reconcile(left: str, right: str):
 
 @app.get("/api/documents/{doc}/original")
 def original(doc: str):
-    with db() as c:
-        row = c.execute("select name from documents where id=?", (doc,)).fetchone()
-    if not row:
-        raise HTTPException(404, "Unknown document")
+    path, name = checked_file(doc)
+    with authdb() as c:
+        audit(c, actor.get(), "original download", doc)
     return FileResponse(
-        root / (doc + Path(row[0]).suffix.lower()),
+        path,
         media_type="application/octet-stream",
-        filename=row[0],
+        filename=name,
     )
 
 

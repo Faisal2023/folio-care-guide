@@ -15,7 +15,8 @@ services:
   api:
     <<: *base
     environment:
-      FOLIO_KEY: ${FOLIO_KEY:?Generate a key first}
+      AUTH_DATA: /auth
+    volumes: [storage:/data,accounts:/auth]
     ports: ["127.0.0.1:8000:8000"]
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health", "http://localhost:8000/app.js", "-o", "/dev/null", "-o", "/dev/null"]
@@ -26,5 +27,12 @@ services:
     <<: *base
     command: ["python", "worker.py"]
     network_mode: none
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.stat('/tmp/folio-live').st_mtime<300"]
+      interval: 30s
+      start_period: 20s
+      timeout: 5s
+      retries: 2
 volumes:
   storage:
+  accounts:

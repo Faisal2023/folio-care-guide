@@ -9,3 +9,10 @@ __pycache__/
 *.webm
 *.mp4
 !walkthrough.mp4
+
+# Deployment secrets and local backups
+*.pem
+*.key
+*.gpg
+.env.*
+certs/

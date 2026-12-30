@@ -1,3 +1,6 @@
+from contextvars import ContextVar
+
+actor = ContextVar("actor", default="worker")
 import sqlite3, os, json
 from pathlib import Path
 from contextlib import contextmanager
@@ -24,10 +27,15 @@ with db() as c:
     c.executescript(Path("schema.sql").read_text())
 
 
+with db(True) as c:
+    if "actor" not in {r[1] for r in c.execute("pragma table_info(events)")}:
+        c.execute("alter table events add column actor text default 'legacy'")
+
+
 def event(c, doc, action, details=None):
     c.execute(
-        "insert into events(doc,action,details) values(?,?,?)",
-        (doc, action, json.dumps(details)),
+        "insert into events(doc,action,details,actor) values(?,?,?,?)",
+        (doc, action, json.dumps(details), actor.get()),
     )
 
 

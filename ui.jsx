@@ -35,12 +35,13 @@ const statuses = {
 };
 const title = (k) =>
   k.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
-async function api(route, method = "GET", body) {
+async function api(route, method = "GET", body, background = false) {
   const res = await fetch("/api/" + route, {
     method,
     body,
     headers: {
-      Authorization: "Bearer " + sessionStorage.folioKey,
+      "X-Folio-Request": "1",
+      ...(background ? { "X-Background": "1" } : {}),
       ...(typeof body === "string"
         ? { "Content-Type": "application/json" }
         : {}),
@@ -48,7 +49,8 @@ async function api(route, method = "GET", body) {
   });
   const value = await res.json();
   if (!res.ok) {
-    if (res.status === 401) sessionStorage.removeItem("folioKey");
+    if (res.status === 401 && route !== "login" && route !== "me")
+      location.reload();
     throw Error(
       typeof value.detail === "string" ? value.detail : "Check input values",
     );
@@ -82,7 +84,7 @@ function FileIcon({ name }) {
 function App() {
   const [combine, setCombine] = useState(false);
   const [jump, setJump] = useState(1);
-  const [auth, login] = useState(!!sessionStorage.folioKey),
+  const [auth, login] = useState(null),
     [error, fail] = useState(""),
     [list, set] = useState({ counts: {}, items: [] }),
     [q, query] = useState(""),
@@ -95,23 +97,34 @@ function App() {
     [tick, refresh] = useState(0),
     [busy, uploading] = useState(false),
     [drag, hover] = useState(false);
+  useEffect(() => {
+    sessionStorage.removeItem("folioKey");
+    api("me")
+      .then(login)
+      .catch(() => login(false));
+  }, []);
+  const viewer = auth?.role === "viewer";
   function sync() {
     refresh((x) => x + 1);
   }
   function report(e) {
     fail(e.message);
-    if (!sessionStorage.folioKey) login(false);
   }
   useEffect(() => {
     if (!auth) return;
     let cancel = false,
       timer;
+    let repeated = false;
     async function load() {
       try {
         const r = await api(
           "documents?" + new URLSearchParams({ q, semantic, status, offset }),
+          "GET",
+          undefined,
+          repeated,
         );
         if (!cancel) {
+          repeated = true;
           set(r);
           timer = setTimeout(load, r.counts.active ? 1200 : 12000);
         }
@@ -180,7 +193,7 @@ function App() {
   async function download() {
     try {
       const response = await fetch("/api/documents/" + doc.id + "/original", {
-        headers: { Authorization: "Bearer " + sessionStorage.folioKey },
+        headers: { "X-Folio-Request": "1" },
       });
       if (!response.ok) throw Error("Original unavailable");
       const url = URL.createObjectURL(await response.blob()),
@@ -228,6 +241,7 @@ function App() {
       </button>
     </div>
   );
+  if (auth === null) return <main>Opening workspace…</main>;
   if (!auth)
     return (
       <main className="login">
@@ -235,11 +249,17 @@ function App() {
           className="card"
           onSubmit={async (e) => {
             e.preventDefault();
-            sessionStorage.folioKey = e.target.secret.value;
             try {
-              await api("documents");
+              const result = await api(
+                "login",
+                "POST",
+                JSON.stringify({
+                  username: e.target.username.value,
+                  password: e.target.secret.value,
+                }),
+              );
               fail("");
-              login(true);
+              login(result);
             } catch (e) {
               report(e);
             }
@@ -247,13 +267,21 @@ function App() {
         >
           <Mark />
           <h1>Open workspace</h1>
-          <p>Enter your private access key to view documents.</p>
+          <p>Sign in with your individual account.</p>
+          <input
+            name="username"
+            required
+            autoComplete="username"
+            aria-label="Username"
+            placeholder="Username"
+          />
           <input
             required
             type="password"
             name="secret"
-            aria-label="Access key"
-            placeholder="Access key"
+            aria-label="Password"
+            autoComplete="current-password"
+            placeholder="Password"
           />
           <button className="primary">
             Continue <ArrowRight />
@@ -268,11 +296,18 @@ function App() {
       <header>
         <Mark />
         <span>Document intelligence</span>
+        <span>
+          {auth.name} · {auth.role}
+        </span>
         <div className="grow" />
         <button
-          onClick={() => {
-            sessionStorage.clear();
-            location.reload();
+          onClick={async () => {
+            try {
+              await api("logout", "POST");
+              location.reload();
+            } catch (e) {
+              report(e);
+            }
           }}
         >
           <LogOut />
@@ -352,7 +387,7 @@ function App() {
                   className="primary"
                   onClick={async () => {
                     try {
-                      if (doc.state === "failed")
+                      if (!viewer && doc.state === "failed")
                         await api("documents/" + doc.id + "/retry", "POST");
                       home();
                     } catch (e) {
@@ -361,7 +396,7 @@ function App() {
                   }}
                 >
                   <RefreshCw />
-                  {doc.state === "failed"
+                  {!viewer && doc.state === "failed"
                     ? "Retry processing"
                     : "Return to progress"}
                 </button>
@@ -464,14 +499,16 @@ function App() {
                         {pin ? "Compare records" : "Compare with…"}
                       </button>
                     </div>
-                    <button onClick={download}>Download original</button>
+                    {!viewer && (
+                      <button onClick={download}>Download original</button>
+                    )}
                     <pre>{r.raw || "No readable text"}</pre>
                   </section>
                   <section className="card">
                     <h2>Processing history</h2>
                     {doc.history.map((h, i) => (
                       <p key={i}>
-                        {h.created} UTC · {title(h.action)}
+                        {h.created} UTC · {title(h.action)} · {h.actor}
                       </p>
                     ))}
                   </section>
@@ -486,82 +523,88 @@ function App() {
                       ? r.errors.map((x, i) => <div key={i}>{x}</div>)
                       : "All validation checks passed"}
                   </section>
-                  <div className="fields">
-                    {Object.entries(r.data)
-                      .filter(([k]) => k !== "line_items")
-                      .map(([k, v]) => (
-                        <label key={k}>
-                          {title(k)}
-                          <input
-                            value={v || ""}
-                            placeholder="Missing"
-                            onChange={(e) => edit(k, e.target.value || null)}
-                          />
-                        </label>
-                      ))}
-                  </div>
-                  <div className="row">
-                    <h3>Line items</h3>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        edit("line_items", [
-                          ...items,
-                          {
-                            description: null,
-                            quantity: null,
-                            unit_price: null,
-                            amount: null,
-                          },
-                        ])
-                      }
-                    >
-                      <Plus />
-                      Add item
-                    </button>
-                  </div>
-                  {items.map((item, i) => (
-                    <div className="line" key={i}>
-                      {Object.entries(item).map(([k, v]) => (
-                        <label key={k}>
-                          {title(k)}
-                          <input
-                            value={v || ""}
-                            onChange={(e) =>
-                              edit(
-                                "line_items",
-                                items.map((a, j) =>
-                                  i === j
-                                    ? { ...a, [k]: e.target.value || null }
-                                    : a,
-                                ),
-                              )
-                            }
-                          />
-                        </label>
-                      ))}
+                  <fieldset disabled={viewer}>
+                    <div className="fields">
+                      {Object.entries(r.data)
+                        .filter(([k]) => k !== "line_items")
+                        .map(([k, v]) => (
+                          <label key={k}>
+                            {title(k)}
+                            <input
+                              value={v || ""}
+                              placeholder="Missing"
+                              onChange={(e) => edit(k, e.target.value || null)}
+                            />
+                          </label>
+                        ))}
+                    </div>
+                    <div className="row">
+                      <h3>Line items</h3>
                       <button
                         type="button"
-                        aria-label="Remove"
                         onClick={() =>
-                          edit(
-                            "line_items",
-                            items.filter((_, j) => j !== i),
-                          )
+                          edit("line_items", [
+                            ...items,
+                            {
+                              description: null,
+                              quantity: null,
+                              unit_price: null,
+                              amount: null,
+                            },
+                          ])
                         }
                       >
-                        <X />
+                        <Plus />
+                        Add item
                       </button>
                     </div>
-                  ))}
-                  <p>
-                    Saving confirms you checked the source and any OCR or
-                    inferred values.
-                  </p>
-                  <button className="primary">
-                    <ShieldCheck />
-                    Save & revalidate
-                  </button>
+                    {items.map((item, i) => (
+                      <div className="line" key={i}>
+                        {Object.entries(item).map(([k, v]) => (
+                          <label key={k}>
+                            {title(k)}
+                            <input
+                              value={v || ""}
+                              onChange={(e) =>
+                                edit(
+                                  "line_items",
+                                  items.map((a, j) =>
+                                    i === j
+                                      ? { ...a, [k]: e.target.value || null }
+                                      : a,
+                                  ),
+                                )
+                              }
+                            />
+                          </label>
+                        ))}
+                        <button
+                          type="button"
+                          aria-label="Remove"
+                          onClick={() =>
+                            edit(
+                              "line_items",
+                              items.filter((_, j) => j !== i),
+                            )
+                          }
+                        >
+                          <X />
+                        </button>
+                      </div>
+                    ))}
+                  </fieldset>
+                  {!viewer && (
+                    <>
+                      <p>
+                        Saving confirms you checked the source and any OCR or
+                        inferred values.
+                      </p>
+                      <button className="primary">
+                        <ShieldCheck />
+                        Save & revalidate
+                      </button>
+                    </>
+                  )}
                 </form>
               </div>
             )}
@@ -573,30 +616,32 @@ function App() {
                 <h1>Documents</h1>
                 <p>Process invoices, resolve issues and compare records.</p>
               </div>
-              <div className="row">
-                <label className="merge">
-                  <input
-                    type="checkbox"
-                    checked={combine}
-                    onChange={(e) => setCombine(e.target.checked)}
-                  />
-                  One invoice per PDF
-                </label>
-                <label className="primary">
-                  <CloudUpload />
-                  Upload files
-                  <input
-                    hidden
-                    type="file"
-                    multiple
-                    accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.csv,.xls,.xlsx"
-                    onChange={(e) => {
-                      upload(e.target.files);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-              </div>
+              {!viewer && (
+                <div className="row">
+                  <label className="merge">
+                    <input
+                      type="checkbox"
+                      checked={combine}
+                      onChange={(e) => setCombine(e.target.checked)}
+                    />
+                    One invoice per PDF
+                  </label>
+                  <label className="primary">
+                    <CloudUpload />
+                    Upload files
+                    <input
+                      hidden
+                      type="file"
+                      multiple
+                      accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.csv,.xls,.xlsx"
+                      onChange={(e) => {
+                        upload(e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
             </div>
             <div className="stats">
               {[
@@ -621,46 +666,48 @@ function App() {
                 </button>
               ))}
             </div>
-            <label
-              className={"drop " + (drag ? "drag" : "")}
-              onDragOver={(e) => {
-                e.preventDefault();
-                hover(true);
-              }}
-              onDragLeave={() => hover(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                hover(false);
-                upload(e.dataTransfer.files);
-              }}
-            >
-              <span className="stack">
-                <FileSpreadsheet />
-                <FileText />
-                <Photo />
-              </span>
-              <div>
-                {busy ? (
-                  "Uploading…"
-                ) : (
-                  <>
-                    Drop files here or <b>browse</b>
-                  </>
-                )}
-                <small>
-                  PDF, JPG, PNG, TIFF, XLSX, XLS or CSV · Up to 100 MB each
-                </small>
-              </div>
-              <input
-                hidden
-                type="file"
-                multiple
-                onChange={(e) => {
-                  upload(e.target.files);
-                  e.target.value = "";
+            {!viewer && (
+              <label
+                className={"drop " + (drag ? "drag" : "")}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  hover(true);
                 }}
-              />
-            </label>
+                onDragLeave={() => hover(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  hover(false);
+                  upload(e.dataTransfer.files);
+                }}
+              >
+                <span className="stack">
+                  <FileSpreadsheet />
+                  <FileText />
+                  <Photo />
+                </span>
+                <div>
+                  {busy ? (
+                    "Uploading…"
+                  ) : (
+                    <>
+                      Drop files here or <b>browse</b>
+                    </>
+                  )}
+                  <small>
+                    PDF, JPG, PNG, TIFF, XLSX, XLS or CSV · Up to 100 MB each
+                  </small>
+                </div>
+                <input
+                  hidden
+                  type="file"
+                  multiple
+                  onChange={(e) => {
+                    upload(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            )}
             <section className="table">
               <div className="bar">
                 <div className="search">

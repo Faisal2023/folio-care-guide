@@ -1,4 +1,5 @@
-import time, uuid, logging, json
+import time, uuid, logging, json, hashlib
+from pathlib import Path
 from intelligence import extract, embed, validate
 from pipeline import units
 from store import root, db, identity, content, event
@@ -36,6 +37,7 @@ def process():
     doc, token = job
 
     def update(rows, done, total, final=False):
+        Path("/tmp/folio-live").touch()
         with db(True) as c:
             if not c.execute(
                 "update documents set heartbeat=unixepoch(),done=?,units=?,state=? where id=? and lease=?",
@@ -58,7 +60,15 @@ def process():
         with db() as c:
             merge = c.execute("select 1 from combined where doc=?", (doc,)).fetchone()
         pages = []
-        for source, text, scan, done, total in units(next(root.glob(doc + ".*"))):
+        path = next(root.glob(doc + ".*"))
+        with db() as c:
+            expected = c.execute(
+                "select digest from documents where id=?", (doc,)
+            ).fetchone()[0]
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                raise ValueError("Integrity error")
+        for source, text, scan, done, total in units(path):
             if merge:
                 pages.append((text, scan))
                 if size + len(text) > 250000:
@@ -119,5 +129,6 @@ def process():
 
 if __name__ == "__main__":
     while True:
+        Path("/tmp/folio-live").touch()
         if not process():
             time.sleep(0.6)

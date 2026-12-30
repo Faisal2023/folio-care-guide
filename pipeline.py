@@ -1,3 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
+from collections import deque
+import os
 import csv, io, subprocess, zipfile
 from datetime import datetime
 from pathlib import Path
@@ -88,19 +91,38 @@ def units(path):
         with pdf.open(path) as doc:
             if not doc.is_pdf or doc.needs_pass or len(doc) > 3000:
                 raise ValueError("Invalid, encrypted or large PDF")
-            for i, page in enumerate(doc, 1):
-                text = page.get_text(sort=True).strip()
-                scan = sum(c.isalnum() for c in text) < 16
-                if scan:
-                    scale = min(3, 3500 / max(page.rect.width, page.rect.height))
-                    pix = page.get_pixmap(
-                        matrix=pdf.Matrix(scale, scale), colorspace=pdf.csGRAY
-                    )
-                    text = (
-                        ocr(Image.frombytes("L", (pix.width, pix.height), pix.samples))
-                        or text
-                    )
-                yield f"Page {i}", text, scan, i, len(doc)
+            # Only the main thread touches MuPDF. Bound outstanding raster memory.
+            n = max(1, min(4, int(os.getenv("OCR_THREADS", "3"))))
+            pending = deque()
+
+            def finish():
+                i, text, task = pending.popleft()
+                return (
+                    f"Page {i}",
+                    (task.result() or text) if task else text,
+                    bool(task),
+                    i,
+                    len(doc),
+                )
+
+            with ThreadPoolExecutor(max_workers=n) as pool:
+                for i, page in enumerate(doc, 1):
+                    text = page.get_text(sort=True).strip()
+                    task = None
+                    if sum(c.isalnum() for c in text) < 16:
+                        scale = min(3, 3500 / max(page.rect.width, page.rect.height))
+                        pix = page.get_pixmap(
+                            matrix=pdf.Matrix(scale, scale), colorspace=pdf.csGRAY
+                        )
+                        task = pool.submit(
+                            ocr,
+                            Image.frombytes("L", (pix.width, pix.height), pix.samples),
+                        )
+                    pending.append((i, text, task))
+                    if len(pending) >= n:
+                        yield finish()
+                while pending:
+                    yield finish()
     elif ext in ("png", "jpg", "jpeg", "tif", "tiff"):
         with Image.open(path) as im:
             if (
