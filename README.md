@@ -10,10 +10,10 @@ Folio extracts invoice fields and line items from digital and scanned PDFs, JPEG
 
 Use a Linux host, macOS with Docker Desktop or Windows with WSL2 and Docker Desktop. Commands use a POSIX shell. Install Git, Docker Engine with Compose v2 and BuildKit, OpenSSL and curl. Allow outbound downloads from Docker Hub, Debian, PyPI, npm and Hugging Face during build. For local mode start with 4 CPU cores, 8 GB RAM and several GB free disk. The tested host was x86-64 Linux.
 
-1. Unzip the submission and enter the project folder. To preserve commit history, use the Git bundle instead of extracting the ZIP.
+1. Clone the GitHub repository after the owner has granted you access, then enter the project folder. No OpenAI key or other paid inference service is required. If you received the offline Git bundle instead, substitute `git clone folio.bundle folio`.
 
    ```sh
-   git clone folio.bundle folio
+   git clone https://github.com/Faisal2023/folio-care-guide.git folio
    cd folio
    docker compose version
    ```
@@ -177,17 +177,11 @@ sh local.sh
 
 Follow [Deployment.md](Deployment.md) in order for the TLS gateway, ClamAV, role provisioning, monitoring, backups, restore validation and retention. [Evaluation.md](Evaluation.md) includes measured results and reproduction commands. Local mode disables signature scanning unless CLAMD_HOST is configured. Enable the production overlay for real documents and complete the site checks first.
 
-## 7. Submit
+## 7. Review the assessment
 
-Review the source, measured results and AI disclosure. Include the walkthrough and README in the repository. If a hosted Git link is required, create a private empty repository under your own account, confirm access for evaluators and push the main branch. The submission contains a portable Git bundle and a ZIP. No external repository or production service is provisioned automatically.
+- Read [Architecture.md](Architecture.md) and [schema.sql](schema.sql) for the design and persistence model.
+- Use the [recorded walkthrough](walkthrough.mp4) and the sample workflow in section 2 to review the implemented features. Download the video from GitHub if it does not play inline.
+- [Evaluation.md](Evaluation.md) reports the measured synthetic-data runs: 107/108 exact fields (99.1%) across labeled mixed formats, 28/28 tests passed, a 1,000-page digital PDF in 28.54 s, and a scanned 1,000-page PDF in 227.11 s. These are development test results and are not guarantees on unseen documents or other hardware.
+- See [Reproduce.md](Reproduce.md) to repeat the evaluation and [AI.md](AI.md) for tool and model disclosure.
 
-To publish the cloned Git bundle to an empty repository after review, replace the example URL below with your own private repository URL. Run these commands only in the clone created from the bundle.
-
-```sh
-git status
-git remote rename origin submission-bundle
-git remote add origin https://github.com/YOUR-ACCOUNT/folio.git
-git push -u origin main
-```
-
-Confirm the repository opens on the main branch, the links resolve, the evaluator has access and .env is absent.
+The repository is private; the reviewer must be granted access, or receive the authorized offline package. No publicly hosted environment is required to run the documented local demonstration. Do not use real financial data in the local HTTP demo. Production use requires the checks in [Deployment.md](Deployment.md).
