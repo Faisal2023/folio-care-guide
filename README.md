@@ -10,7 +10,7 @@ Folio extracts invoice fields and line items from digital and scanned PDFs, JPEG
 
 Use a Linux host, macOS with Docker Desktop or Windows with WSL2 and Docker Desktop. Commands use a POSIX shell. Install Git, Docker Engine with Compose v2 and BuildKit, OpenSSL and curl. Allow outbound downloads from Docker Hub, Debian, PyPI, npm and Hugging Face during build. For local mode start with 4 CPU cores, 8 GB RAM and several GB free disk. The tested host was x86-64 Linux.
 
-1. Clone the GitHub repository after the owner has granted you access, then enter the project folder. No OpenAI key or other paid inference service is required. If you received the offline Git bundle instead, substitute `git clone folio.bundle folio`.
+1. Clone the GitHub repository, then enter the project folder. If access is restricted, request access from the owner. No OpenAI key or other paid inference service is required. If you received the offline Git bundle instead, substitute `git clone folio.bundle folio`.
 
    ```sh
    git clone https://github.com/Faisal2023/folio-care-guide.git folio
@@ -184,4 +184,4 @@ Follow [Deployment.md](Deployment.md) in order for the TLS gateway, ClamAV, role
 - [Evaluation.md](Evaluation.md) reports the measured synthetic-data runs: 107/108 exact fields (99.1%) across labeled mixed formats, 28/28 tests passed, a 1,000-page digital PDF in 28.54 s, and a scanned 1,000-page PDF in 227.11 s. These are development test results and are not guarantees on unseen documents or other hardware.
 - See [Reproduce.md](Reproduce.md) to repeat the evaluation and [AI.md](AI.md) for tool and model disclosure.
 
-The repository is private; the reviewer must be granted access, or receive the authorized offline package. No publicly hosted environment is required to run the documented local demonstration. Do not use real financial data in the local HTTP demo. Production use requires the checks in [Deployment.md](Deployment.md).
+Reviewers can use the GitHub repository or an authorized offline package. No publicly hosted environment is required to run the documented local demonstration. Do not use real financial data in the local HTTP demo. Production use requires the checks in [Deployment.md](Deployment.md).
